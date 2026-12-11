@@ -1,0 +1,21 @@
+# Used by Synology Container Manager → Project (or `docker compose up -d --build`).
+# Settings come from the .env file next to this one (copy .env.example to .env).
+services:
+  kelasku:
+    build: .
+    image: kelasku:latest
+    container_name: kelasku
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-guru}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Guru}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+    volumes:
+      # Database + uploaded files. Back up this folder.
+      - ./data:/data

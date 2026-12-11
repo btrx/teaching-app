@@ -1,0 +1,11 @@
+node_modules/
+client/dist/
+server/data/
+server/uploads/
+data/
+.env
+*.db
+*.db-*
+
+# Personal notes, never pushed
+*.private.md
