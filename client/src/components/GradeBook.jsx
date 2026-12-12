@@ -5,7 +5,8 @@ import { api, errorMessage } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { formatScore, semesterOf } from '../lib/format.js';
 import { Alert } from './Modal.jsx';
-import { DownloadIcon } from './icons.jsx';
+import { DownloadIcon, UploadIcon } from './icons.jsx';
+import ImportGradesModal from './ImportGradesModal.jsx';
 import { classStats } from '../../../shared/stats.js';
 
 /** Rekap nilai for one class: per subject and semester, with remedial list and Excel export. */
@@ -19,6 +20,7 @@ export default function GradeBook({ cls }) {
   });
   const [semester, setSemester] = useState(() => (['ganjil', 'genap'].includes(params.get('semester')) ? params.get('semester') : semesterOf()));
   const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const book = useQuery({
     queryKey: ['gradebook', cls.id, subjectId, semester],
@@ -54,7 +56,11 @@ export default function GradeBook({ cls }) {
             </button>
           ))}
         </div>
-        <button type="button" className="btn-secondary ml-auto" disabled={!data?.tasks.length || exporting} onClick={doExport}>
+        <button type="button" className="btn-secondary ml-auto" disabled={!data?.tasks.length || !data?.students.length}
+          onClick={() => setImporting(true)}>
+          <UploadIcon /> {t('grade_import.button')}
+        </button>
+        <button type="button" className="btn-secondary" disabled={!data?.tasks.length || exporting} onClick={doExport}>
           <DownloadIcon /> {t('grade.export')}
         </button>
       </div>
@@ -80,6 +86,7 @@ export default function GradeBook({ cls }) {
             {data.kktp != null && <RemedialList data={data} />}
           </>
         )}
+      {importing && data && <ImportGradesModal data={data} onClose={() => setImporting(false)} />}
     </section>
   );
 }

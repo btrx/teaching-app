@@ -12,6 +12,16 @@ const subjectSettingsSchema = z.object({
   })).min(1).max(10),
 });
 
+const importSchema = z.object({
+  class_id: z.number().int().positive(),
+  subject_id: z.number().int().positive(),
+  scores: z.array(z.object({
+    task_id: z.number().int().positive(),
+    student_id: z.number().int().positive(),
+    score: z.number().min(0).max(100),
+  })).min(1).max(10000), // well within the 2 MB JSON limit
+});
+
 export function gradeRoutes(db) {
   const r = Router();
 
@@ -24,6 +34,30 @@ export function gradeRoutes(db) {
     const book = loadBook(idOf(req.query.class_id), idOf(req.query.subject_id), semester);
     if (!book) throw notFound();
     res.json(book);
+  });
+
+  // POST /api/grades/import — many scores at once (from a spreadsheet). Only the score changes;
+  // a student still "pending" becomes "submitted", like typing the score in by hand. All or nothing.
+  r.post('/import', (req, res) => {
+    const data = parse(importSchema, req.body);
+    const course = db.prepare('SELECT id FROM courses WHERE class_id = ? AND subject_id = ?').get(data.class_id, data.subject_id);
+    if (!course) throw notFound();
+    const taskIds = new Set(db.prepare('SELECT task_id FROM task_courses WHERE course_id = ?').pluck().all(course.id));
+    const studentIds = new Set(db.prepare('SELECT student_id FROM enrollments WHERE class_id = ?').pluck().all(data.class_id));
+    for (const s of data.scores) {
+      if (!taskIds.has(s.task_id)) throw new HttpError(400, 'validation', { fields: [{ field: 'task_id', code: 'invalid' }] });
+      if (!studentIds.has(s.student_id)) throw new HttpError(400, 'validation', { fields: [{ field: 'student_id', code: 'invalid' }] });
+    }
+    const upsert = db.prepare(`INSERT INTO submissions (task_id, course_id, student_id, status, score, updated_at)
+      VALUES (?, ?, ?, 'submitted', ?, datetime('now'))
+      ON CONFLICT (task_id, course_id, student_id) DO UPDATE SET
+        score = excluded.score,
+        status = CASE WHEN status = 'pending' THEN 'submitted' ELSE status END,
+        updated_at = excluded.updated_at`);
+    db.transaction(() => {
+      for (const s of data.scores) upsert.run(s.task_id, course.id, s.student_id, s.score);
+    })();
+    res.json({ saved: data.scores.length });
   });
 
   // PUT /api/grades/subjects/:id — KKTP and categories (listed ones are kept/added, the rest deleted).

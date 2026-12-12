@@ -7,7 +7,7 @@ import { Alert, Modal } from './Modal.jsx';
 import { DownloadIcon, UploadIcon } from './icons.jsx';
 
 /** Reads the first sheet of an .xlsx, or a .csv (comma or semicolon), as rows of cells. */
-async function readCells(file) {
+export async function readCells(file) {
   if (/\.csv$/i.test(file.name)) {
     const { default: Papa } = await import('papaparse');
     return new Promise((resolve, reject) => {
